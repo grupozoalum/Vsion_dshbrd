@@ -1,0 +1,1287 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex, nofollow">
+<title>M.I.R.A.D.A — Centro de monitoreo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2300e5ff' d='M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Z'/%3E%3C/svg%3E">
+<style>
+/* M.I.R.A.D.A — Centro de monitoreo (dashboard). Misma paleta que la app. */
+:root {
+  --bg: #0a0a12; --surface: #11111c; --card: #161626; --card2: #1b1b2e; --border: #26263d;
+  --accent: #00e5ff; --green: #00e676; --red: #ff3b5c; --orange: #ffab00; --yellow: #ffd600;
+  --purple: #b388ff; --text: #e8e8f2; --muted: #8b8ba6; --radius: 12px;
+  --ln: #ff3b5c; --nr: #ffab00;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { min-height: 100vh; font-size: 14px; }
+button, input, select { font: inherit; color: inherit; }
+a { color: var(--accent); }
+.oculto { display: none !important; }
+.mutado { color: var(--muted); }
+.peque { font-size: 12px; }
+
+/* ── Botones ───────────────────────────────────────────────────────────── */
+.btn { background: var(--card2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 7px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  white-space: nowrap; transition: background .15s, border-color .15s; }
+.btn:hover { border-color: var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.prim { background: var(--accent); color: #001014; border-color: var(--accent); font-weight: 600; }
+.btn.rojo { background: var(--red); color: #fff; border-color: var(--red); font-weight: 600; }
+.btn.nar { background: var(--orange); color: #1a1000; border-color: var(--orange); font-weight: 600; }
+.btn.chico { padding: 4px 9px; font-size: 12px; }
+.btn.icono { padding: 6px 8px; }
+
+/* ── Encabezado ────────────────────────────────────────────────────────── */
+header.barra { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 10px 18px;
+  align-items: center; justify-content: space-between; padding: 10px 18px;
+  background: var(--surface); border-bottom: 1px solid var(--border); }
+.marca { display: flex; align-items: center; gap: 10px; }
+.marca svg { width: 28px; height: 28px; }
+.marca b { font-size: 19px; letter-spacing: .5px; }
+.marca small { display: block; font-size: 10px; color: var(--accent); letter-spacing: 1px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px;
+  background: #0e0e1a; border: 1px solid var(--border); font-size: 12px; white-space: nowrap; }
+.punto { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.punto.ok { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.punto.mal { background: var(--red); }
+.punto.med { background: var(--orange); }
+
+/* ── Aviso de sonido ───────────────────────────────────────────────────── */
+.aviso-sonido { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap;
+  padding: 10px 16px; background: #2a1e00; color: var(--yellow); border-bottom: 1px solid #5a4500;
+  cursor: pointer; font-weight: 600; }
+
+main { padding: 16px 18px 40px; display: grid; gap: 16px; max-width: 1800px; margin: 0 auto; }
+h2 { font-size: 13px; letter-spacing: 1px; margin: 0; color: var(--accent); text-transform: uppercase; }
+.tarjeta { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 14px; min-width: 0; }
+
+/* ── Canales de alarma ─────────────────────────────────────────────────── */
+.canales { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.canal { --c: var(--ln); border-top: 3px solid var(--c); position: relative; }
+.canal[data-canal="desconocido"] { --c: var(--nr); }
+.canal-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.canal-tit { display: flex; align-items: center; gap: 10px; }
+.canal-tit h2 { color: var(--c); font-size: 15px; }
+.contador { min-width: 26px; height: 26px; border-radius: 13px; padding: 0 8px; display: inline-flex;
+  align-items: center; justify-content: center; background: var(--card2); border: 1px solid var(--border);
+  font-weight: 700; }
+.canal.sonando .contador { background: var(--c); color: #000; border-color: var(--c); }
+.canal-acc { display: flex; flex-wrap: wrap; gap: 6px; }
+.canal.sonando { animation: latido 1s ease-in-out infinite; }
+@keyframes latido { 0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  50% { box-shadow: 0 0 0 3px var(--c), 0 0 28px var(--c); } }
+.canal-estado { font-size: 12px; color: var(--muted); margin: 6px 0 10px; min-height: 16px; }
+.alertas { display: grid; gap: 8px; max-height: 360px; overflow-y: auto; padding-right: 2px; }
+.alerta { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center;
+  background: var(--card2); border: 1px solid var(--border); border-left: 4px solid var(--c);
+  border-radius: 10px; padding: 8px; }
+.alerta.nueva { animation: entra .5s ease-out; }
+@keyframes entra { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+.alerta img, .foto-vacia { width: 64px; height: 64px; object-fit: cover; border-radius: 8px;
+  background: #000; cursor: zoom-in; }
+.foto-vacia { display: flex; align-items: center; justify-content: center; color: var(--muted);
+  font-size: 26px; cursor: default; }
+.alerta .nom { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
+.alerta .det { font-size: 12px; color: var(--muted); }
+.vacio { color: var(--muted); font-size: 13px; padding: 14px; text-align: center;
+  border: 1px dashed var(--border); border-radius: 10px; }
+
+/* Ajustes del canal */
+.ajustes { margin-top: 10px; padding: 12px; border-radius: 10px; background: #0f0f1b;
+  border: 1px solid var(--border); display: grid; gap: 10px; }
+.ajustes .fila { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.ajustes label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+.ajustes select, .ajustes input[type=number] { background: var(--card2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 5px 8px; }
+.ajustes input[type=number] { width: 70px; }
+.ajustes input[type=range] { width: 130px; accent-color: var(--c); }
+
+/* ── KPIs ──────────────────────────────────────────────────────────────── */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.kpi { padding: 12px 14px; }
+.kpi span { font-size: 11px; letter-spacing: .8px; color: var(--muted); text-transform: uppercase; }
+.kpi b { display: block; font-size: 28px; margin-top: 2px; }
+
+/* ── Cuerpo: actividad + laterales ─────────────────────────────────────── */
+.cuerpo { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(300px, 1fr); gap: 16px;
+  align-items: start; }
+.filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.filtros input, .filtros select { background: var(--card2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 10px; }
+.filtros input { min-width: 180px; flex: 1; }
+.tipo-f { border-radius: 16px; padding: 4px 10px; font-size: 12px; cursor: pointer;
+  background: var(--card2); border: 1px solid var(--border); }
+.tipo-f.activo { border-color: var(--accent); color: var(--accent); }
+.tabla-env { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .6px;
+  text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 6px 8px; border-bottom: 1px solid #1f1f33; vertical-align: middle; }
+tr.fila-ev { cursor: pointer; }
+tr.fila-ev:hover td { background: #1a1a2c; }
+td img { width: 38px; height: 38px; object-fit: cover; border-radius: 6px; display: block; background: #000; }
+.etq { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700;
+  white-space: nowrap; }
+.etq.identificado { background: #00321a; color: var(--green); }
+.etq.lista_negra { background: #3d0010; color: var(--red); }
+.etq.desconocido { background: #3a2700; color: var(--orange); }
+.etq.intrusion { background: #2b0f3d; color: var(--purple); }
+.etq.aforo { background: #33300a; color: var(--yellow); }
+.etq.sin_epp { background: #3a1a00; color: #ff7043; }
+.etq.ok { background: #00321a; color: var(--green); }
+.lateral { display: grid; gap: 16px; }
+.lista { display: grid; gap: 6px; max-height: 420px; overflow-y: auto; }
+.persona { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center;
+  padding: 6px; border-radius: 8px; background: var(--card2); }
+.persona img, .persona .foto-vacia { width: 40px; height: 40px; border-radius: 50%; font-size: 16px; }
+.persona .nom { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.estacion { padding: 8px; border-radius: 8px; background: var(--card2); display: grid; gap: 6px; }
+.camaras { display: flex; flex-wrap: wrap; gap: 4px; }
+.cam { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: #0e0e1a;
+  border: 1px solid var(--border); display: inline-flex; gap: 5px; align-items: center; }
+.mas { text-align: center; margin-top: 8px; }
+
+/* ── Modal ─────────────────────────────────────────────────────────────── */
+.modal-fondo { position: fixed; inset: 0; background: rgba(0, 0, 0, .7); z-index: 50; display: flex;
+  align-items: center; justify-content: center; padding: 16px; }
+.modal { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+  width: min(560px, 100%); max-height: 92vh; overflow-y: auto; display: grid; gap: 12px; }
+.modal img { width: 100%; max-height: 50vh; object-fit: contain; border-radius: 10px; background: #000;
+  image-rendering: auto; }
+.modal dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; }
+.modal dt { color: var(--muted); }
+.modal dd { margin: 0; }
+
+/* ── Inicio de sesión ──────────────────────────────────────────────────── */
+.login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.login form { width: min(380px, 100%); display: grid; gap: 12px; }
+.login input { width: 100%; background: var(--card2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px 12px; }
+.login .error { color: var(--red); font-size: 13px; min-height: 18px; }
+
+/* ── Avisos flotantes ──────────────────────────────────────────────────── */
+.toasts { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: grid; gap: 8px; }
+.toast { background: var(--card2); border: 1px solid var(--border); border-left: 4px solid var(--accent);
+  border-radius: 8px; padding: 10px 14px; max-width: 360px; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+.toast.mal { border-left-color: var(--red); }
+
+@media (max-width: 1100px) {
+  .canales, .cuerpo { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  main { padding: 12px 10px 30px; }
+  .alerta { grid-template-columns: 52px 1fr; }
+  .alerta .btn { grid-column: 1 / -1; justify-content: center; }
+  .alerta img, .alerta .foto-vacia { width: 52px; height: 52px; }
+  .col-opc { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .canal.sonando, .alerta.nueva { animation: none; }
+  .canal.sonando { box-shadow: 0 0 0 3px var(--c); }
+}
+</style>
+</head>
+<body>
+<!-- Pantalla de inicio de sesión (solo la usa la versión HTML con Firebase) -->
+<section id="pantalla-login" class="login oculto">
+  <form id="form-login" class="tarjeta" autocomplete="on">
+    <div class="marca">
+      <svg viewBox="0 0 24 24" fill="#00e5ff" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Z"/></svg>
+      <div><b>M.I.R.A.D.A</b><small>CENTRO DE MONITOREO</small></div>
+    </div>
+    <label class="peque mutado" for="login-correo">Correo</label>
+    <input id="login-correo" type="email" autocomplete="username" required>
+    <label class="peque mutado" for="login-pass">Contraseña</label>
+    <input id="login-pass" type="password" autocomplete="current-password" required>
+    <div id="login-error" class="error" role="alert"></div>
+    <button class="btn prim" type="submit" id="login-btn">Entrar</button>
+    <p class="peque mutado">Usa una cuenta de guardia creada en Firebase Authentication
+      y autorizada en <code>firestore.rules</code>.</p>
+  </form>
+</section>
+
+<!-- Aplicación -->
+<div id="app" class="oculto">
+  <header class="barra">
+    <div class="marca">
+      <svg viewBox="0 0 24 24" fill="#00e5ff" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Z"/></svg>
+      <div><b>M.I.R.A.D.A</b><small id="subtitulo">CENTRO DE MONITOREO</small></div>
+    </div>
+    <div class="chips">
+      <span class="chip" title="Conexión con la base de datos"><span id="pt-conexion" class="punto"></span><span id="txt-conexion">Conectando…</span></span>
+      <span class="chip" id="chip-estaciones" title="Equipos con MIRADA"><span id="pt-estaciones" class="punto"></span><span id="txt-estaciones">Sin estaciones</span></span>
+      <span class="chip" title="Hora local"><span id="reloj">--:--:--</span></span>
+      <span class="chip" title="Sesión"><span id="txt-usuario">—</span></span>
+      <button class="btn chico" id="btn-salir" type="button">Salir</button>
+    </div>
+  </header>
+
+  <div id="aviso-sonido" class="aviso-sonido" role="button" tabindex="0">
+    🔇 Las alarmas están en silencio: haz clic aquí para activar el sonido
+  </div>
+
+  <main>
+    <section class="canales" aria-label="Alarmas">
+      <!-- Los dos canales los llena app.js (son independientes) -->
+    </section>
+
+    <section class="kpis" aria-label="Resumen de hoy">
+      <div class="tarjeta kpi"><span>Personas identificadas hoy</span><b id="k-personas">0</b></div>
+      <div class="tarjeta kpi"><span>Avistamientos hoy</span><b id="k-avist" style="color:var(--green)">0</b></div>
+      <div class="tarjeta kpi"><span>Lista negra hoy</span><b id="k-ln" style="color:var(--red)">0</b></div>
+      <div class="tarjeta kpi"><span>No registrados hoy</span><b id="k-nr" style="color:var(--orange)">0</b></div>
+      <div class="tarjeta kpi"><span>Cámaras en línea</span><b id="k-camaras" style="color:var(--accent)">—</b></div>
+    </section>
+
+    <section class="cuerpo">
+      <div class="tarjeta">
+        <h2>Actividad en vivo</h2>
+        <div class="filtros">
+          <span class="tipo-f activo" data-tipo="">Todo</span>
+          <span class="tipo-f" data-tipo="identificado">Identificados</span>
+          <span class="tipo-f" data-tipo="lista_negra">Lista negra</span>
+          <span class="tipo-f" data-tipo="desconocido">No registrados</span>
+          <span class="tipo-f" data-tipo="otros">Zonas y EPP</span>
+          <select id="f-camara" aria-label="Cámara"><option value="">Todas las cámaras</option></select>
+          <input id="f-buscar" type="search" placeholder="Buscar nombre o cámara…" aria-label="Buscar">
+        </div>
+        <div class="tabla-env">
+          <table>
+            <thead><tr><th></th><th>Hora</th><th>Tipo</th><th>Persona</th><th>Cámara</th>
+              <th class="col-opc">Confianza</th><th class="col-opc">Estado</th></tr></thead>
+            <tbody id="tabla-eventos"></tbody>
+          </table>
+        </div>
+        <div id="sin-eventos" class="vacio">Esperando eventos de MIRADA…</div>
+        <div class="mas"><button class="btn chico oculto" id="btn-mas" type="button">Ver más</button></div>
+      </div>
+
+      <div class="lateral">
+        <div class="tarjeta">
+          <h2>Personas vistas</h2>
+          <div id="lista-personas" class="lista" style="margin-top:10px"></div>
+        </div>
+        <div class="tarjeta">
+          <h2>Estaciones y cámaras</h2>
+          <div id="lista-estaciones" class="lista" style="margin-top:10px"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="modal" class="modal-fondo oculto" role="dialog" aria-modal="true">
+  <div class="modal" id="modal-cont"></div>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<input type="file" id="archivo-sonido" accept="audio/*" class="oculto">
+
+<script>
+/* M.I.R.A.D.A — Centro de monitoreo. Lógica compartida por la versión HTML
+ * (Firebase en tiempo real) y la versión PHP (consulta a api.php).
+ *
+ * Una "fuente" entrega los datos; este archivo no sabe de dónde vienen:
+ *   fuente.sesion(cb)                 cb({email}) o cb(null)
+ *   fuente.entrar(correo, pass)       (solo HTML/Firebase)
+ *   fuente.salir()
+ *   fuente.suscribir(h, desdeMs)      h.eventos({agregados, quitados}, inicial)
+ *                                     h.personas(lista) h.estaciones(lista)
+ *                                     h.conexion(bool, texto) h.error(texto)
+ *                                     → devuelve función para cancelar
+ *   fuente.atender(ids, usuario)      → Promise
+ */
+(function () {
+  "use strict";
+
+  const NS = (window.MiradaDash = window.MiradaDash || {});
+  const TITULO = "M.I.R.A.D.A — Centro de monitoreo";
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // Utilidades
+  // ═══════════════════════════════════════════════════════════════════════
+  const $ = (id) => document.getElementById(id);
+  function el(tag, props, ...hijos) {
+    const e = document.createElement(tag);
+    if (props) {
+      for (const [k, v] of Object.entries(props)) {
+        if (v === undefined || v === null || v === false) continue;
+        if (k === "class") e.className = v;
+        else if (k === "text") e.textContent = v;
+        else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+        else if (k === "style") e.style.cssText = v;
+        else e.setAttribute(k, v === true ? "" : v);
+      }
+    }
+    for (const h of hijos.flat()) if (h !== null && h !== undefined && h !== false)
+      e.append(h instanceof Node ? h : document.createTextNode(String(h)));
+    return e;
+  }
+  const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
+  // La versión PHP manda la foto como URL de su propia api (se guarda en caché del navegador)
+  const URL_FOTO = /^api\.php\?accion=foto&(e|p)=[A-Za-z0-9._-]{1,200}(&h=[a-f0-9]{1,40})?$/;
+  function fotoSrc(o) {
+    if (!o) return "";
+    if (typeof o === "string") return o.length < 600000 && B64.test(o) ? "data:image/jpeg;base64," + o : "";
+    if (o.foto_url && URL_FOTO.test(o.foto_url)) return o.foto_url;
+    return fotoSrc(o.foto || "");
+  }
+  function foto(o, alt, clase) {
+    const src = fotoSrc(o);
+    if (src) return el("img", { src, alt: alt || "", loading: "lazy", class: clase });
+    return el("div", { class: "foto-vacia " + (clase || ""), "aria-hidden": "true", text: "👤" });
+  }
+  function num(v) {
+    if (v === null || v === undefined || v === "") return 0;
+    if (typeof v === "number") return v;
+    if (typeof v === "object" && typeof v.toMillis === "function") return v.toMillis();
+    if (typeof v === "string" && /^\d+$/.test(v)) return parseInt(v, 10);
+    if (typeof v === "string") { const t = Date.parse(v); return isNaN(t) ? 0 : t; }
+    return Number(v) || 0;
+  }
+  function hora(ms) {
+    return ms ? new Date(ms).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+  }
+  function fechaHora(ms) {
+    return ms ? new Date(ms).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "medium" }) : "—";
+  }
+  function hace(ms, ahora) {
+    const s = Math.max(0, Math.round(((ahora || Date.now()) - ms) / 1000));
+    if (s < 5) return "ahora";
+    if (s < 60) return `hace ${s} s`;
+    if (s < 3600) return `hace ${Math.floor(s / 60)} min`;
+    if (s < 86400) return `hace ${Math.floor(s / 3600)} h`;
+    return `hace ${Math.floor(s / 86400)} d`;
+  }
+  function inicioDelDia(ms) { const d = new Date(ms || Date.now()); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  const leer = (k, def) => { try { const v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } };
+
+  const TIPOS = {
+    identificado: "Identificado", lista_negra: "Lista negra", desconocido: "No registrado",
+    intrusion: "Intrusión", aforo: "Aforo", sin_epp: "Sin EPP",
+  };
+  const OTROS = new Set(["intrusion", "aforo", "sin_epp"]);
+
+  function normalizar(id, d) {
+    d = d || {};
+    const tipo = String(d.tipo || "");
+    const ts = num(d.ts) || num(d.fecha);
+    return {
+      id: String(id), tipo,
+      nombre: String(d.nombre || ""), rol: String(d.rol || ""),
+      persona_id: String(d.persona_id || ""),
+      camara: String(d.camara || ""), camara_id: num(d.camara_id),
+      confianza: Number(d.confianza) || 0, epp: String(d.epp || ""), cara_px: num(d.cara_px),
+      ts, actualizado: num(d.actualizado) || ts,
+      estacion: String(d.estacion || ""), sitio: String(d.sitio || ""),
+      atendida: !!d.atendida, atendida_por: String(d.atendida_por || ""),
+      atendida_en: num(d.atendida_en), foto: typeof d.foto === "string" ? d.foto : "",
+      foto_url: typeof d.foto_url === "string" ? d.foto_url : "",
+      alerta: tipo === "lista_negra" || tipo === "desconocido",
+    };
+  }
+  NS.normalizar = normalizar;
+  NS.num = num;
+
+  function nombreDe(ev) {
+    if (ev.tipo === "desconocido") return "No registrado";
+    return ev.nombre || TIPOS[ev.tipo] || ev.tipo;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // Sonido (Web Audio): cada canal elige su sonido y volumen
+  // ═══════════════════════════════════════════════════════════════════════
+  function nota(ctx, dest, o) {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    const t0 = o.t0, dur = o.dur, vol = Math.max(0.0002, o.vol || 0.5);
+    osc.type = o.tipo || "sine";
+    osc.frequency.setValueAtTime(o.f, t0);
+    if (o.f2) osc.frequency.linearRampToValueAtTime(o.f2, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + (o.ataque || 0.01));
+    if (o.plana) {
+      g.gain.setValueAtTime(vol, t0 + Math.max(0.02, dur - 0.03));
+      g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+    } else {
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    }
+    osc.connect(g).connect(dest);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.05);
+  }
+
+  const SONIDOS = {
+    sirena: { nombre: "Sirena", dur: 1.6, tocar(c, d, t) {
+      for (let i = 0; i < 4; i++) nota(c, d, { f: i % 2 ? 640 : 960, f2: i % 2 ? 960 : 640, t0: t + i * 0.4, dur: 0.4, tipo: "sawtooth", vol: 0.32, plana: true });
+    } },
+    alarma: { nombre: "Alarma rápida", dur: 1.2, tocar(c, d, t) {
+      for (let i = 0; i < 6; i++) nota(c, d, { f: 1150, t0: t + i * 0.2, dur: 0.12, tipo: "square", vol: 0.22, plana: true });
+    } },
+    klaxon: { nombre: "Klaxon", dur: 1.4, tocar(c, d, t) {
+      for (let i = 0; i < 2; i++) {
+        nota(c, d, { f: 440, t0: t + i * 0.7, dur: 0.45, tipo: "square", vol: 0.18, plana: true });
+        nota(c, d, { f: 554, t0: t + i * 0.7, dur: 0.45, tipo: "square", vol: 0.18, plana: true });
+      }
+    } },
+    aviso: { nombre: "Aviso (tres tonos)", dur: 1.0, tocar(c, d, t) {
+      [660, 880, 1100].forEach((f, i) => nota(c, d, { f, t0: t + i * 0.16, dur: 0.5, tipo: "triangle", vol: 0.5 }));
+    } },
+    dingdong: { nombre: "Timbre ding-dong", dur: 1.5, tocar(c, d, t) {
+      nota(c, d, { f: 784, t0: t, dur: 0.8, vol: 0.6 });
+      nota(c, d, { f: 622, t0: t + 0.55, dur: 0.9, vol: 0.6 });
+    } },
+    pulso: { nombre: "Pulso suave", dur: 0.9, tocar(c, d, t) {
+      nota(c, d, { f: 520, t0: t, dur: 0.22, vol: 0.5 });
+      nota(c, d, { f: 520, t0: t + 0.35, dur: 0.22, vol: 0.5 });
+    } },
+  };
+  NS.SONIDOS = SONIDOS;
+
+  const Sonido = {
+    ctx: null,
+    buffers: {},
+    registro: [],            // para pruebas: qué se tocó y cuándo
+    asegurar() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) { try { this.ctx = new AC(); } catch (e) { this.ctx = null; } }
+      }
+      return this.ctx;
+    },
+    get listo() { return !!this.ctx && this.ctx.state === "running"; },
+    desbloquear() {
+      const c = this.asegurar();
+      return c && c.state !== "running" ? c.resume().catch(() => {}) : Promise.resolve();
+    },
+    async cargar(canal, dataUrl) {
+      const c = this.asegurar();
+      if (!c || !dataUrl) { delete this.buffers[canal]; return false; }
+      try {
+        const bytes = await (await fetch(dataUrl)).arrayBuffer();
+        this.buffers[canal] = await new Promise((ok, mal) => c.decodeAudioData(bytes, ok, mal));
+        return true;
+      } catch (e) { delete this.buffers[canal]; return false; }
+    },
+    /** Toca un ciclo; devuelve su duración en segundos. */
+    tocar(canal, nombre, volumen) {
+      this.registro.push({ canal, sonido: nombre, volumen, t: Date.now() });
+      if (this.registro.length > 200) this.registro.shift();
+      const c = this.asegurar();
+      if (!c || c.state !== "running") return (SONIDOS[nombre] || SONIDOS.pulso).dur;
+      const maestro = c.createGain();
+      maestro.gain.value = Math.max(0, Math.min(1, volumen));
+      maestro.connect(c.destination);
+      const t = c.currentTime + 0.02;
+      if (nombre === "archivo" && this.buffers[canal]) {
+        const src = c.createBufferSource();
+        src.buffer = this.buffers[canal];
+        src.connect(maestro);
+        src.start(t);
+        return Math.min(8, this.buffers[canal].duration);
+      }
+      const s = SONIDOS[nombre] || SONIDOS.pulso;
+      const filtro = c.createBiquadFilter();
+      filtro.type = "lowpass";
+      filtro.frequency.value = 3200;
+      filtro.connect(maestro);
+      s.tocar(c, filtro, t);
+      return s.dur;
+    },
+  };
+  NS.Sonido = Sonido;
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // Canal de alarma (independiente: lista negra / no registrados)
+  // ═══════════════════════════════════════════════════════════════════════
+  const DEF_CANALES = {
+    lista_negra: {
+      titulo: "Lista negra", icono: "⛔",
+      sonidos: ["sirena", "alarma", "klaxon"],
+      cfg: { activo: true, volumen: 0.85, sonido: "sirena", repetir: true, notificar: true,
+             vigencia_min: 30, pausa_s: 1.2 },
+    },
+    desconocido: {
+      titulo: "No registrados", icono: "❔",
+      sonidos: ["aviso", "dingdong", "pulso"],
+      cfg: { activo: true, volumen: 0.5, sonido: "aviso", repetir: false, notificar: false,
+             vigencia_min: 10, pausa_s: 4 },
+    },
+  };
+
+  class Canal {
+    constructor(id, app) {
+      this.id = id;
+      this.app = app;
+      this.def = DEF_CANALES[id];
+      this.cfg = Object.assign({}, this.def.cfg, leer("mirada.canal." + id, {}));
+      this.silenciadoHasta = 0;
+      this.activas = [];
+      this.anunciadas = new Set();
+      this.timer = null;
+      this.tarjetas = new Map();
+      this.construir();
+      const archivo = leer("mirada.sonido." + id, null);
+      if (archivo && this.cfg.sonido === "archivo") Sonido.cargar(id, archivo);
+    }
+
+    guardarCfg() { guardar("mirada.canal." + this.id, this.cfg); }
+
+    construir() {
+      const d = this.def;
+      this.contador = el("span", { class: "contador", text: "0" });
+      this.estadoTxt = el("div", { class: "canal-estado" });
+      this.lista = el("div", { class: "alertas", "aria-live": "assertive" });
+      this.btnSonido = el("button", { class: "btn chico", type: "button", title: "Encender o apagar esta alarma",
+        onclick: () => { this.cfg.activo = !this.cfg.activo; this.guardarCfg(); this.app.refrescar(); } });
+      this.btnSilencio = el("button", { class: "btn chico", type: "button", title: "Calla este canal 5 minutos sin atender las alertas",
+        onclick: () => {
+          this.silenciadoHasta = this.silenciadoHasta > Date.now() ? 0 : Date.now() + 5 * 60000;
+          this.app.refrescar();
+        } });
+      this.btnTodas = el("button", { class: "btn chico", type: "button", text: "Atender todas",
+        onclick: () => this.app.atender(this.activas.map((e) => e.id)) });
+      this.btnAjustes = el("button", { class: "btn chico icono", type: "button", title: "Ajustes de esta alarma",
+        "aria-expanded": "false", text: "⚙", onclick: () => {
+          const ver = this.ajustes.classList.toggle("oculto");
+          this.btnAjustes.setAttribute("aria-expanded", String(!ver));
+        } });
+      this.ajustes = this.construirAjustes();
+      this.nodo = el("div", { class: "tarjeta canal", "data-canal": this.id },
+        el("div", { class: "canal-cab" },
+          el("div", { class: "canal-tit" }, el("h2", { text: `${d.icono} ${d.titulo}` }), this.contador),
+          el("div", { class: "canal-acc" }, this.btnSonido, this.btnSilencio, this.btnTodas, this.btnAjustes)),
+        this.estadoTxt, this.lista, this.ajustes);
+    }
+
+    construirAjustes() {
+      const c = this.cfg;
+      const sel = el("select", { "aria-label": "Sonido" },
+        this.def.sonidos.map((s) => el("option", { value: s, text: SONIDOS[s].nombre })),
+        Object.keys(SONIDOS).filter((s) => !this.def.sonidos.includes(s))
+          .map((s) => el("option", { value: s, text: SONIDOS[s].nombre + " (otro canal)" })),
+        el("option", { value: "archivo", text: "Archivo propio…" }));
+      sel.value = c.sonido;
+      sel.addEventListener("change", () => {
+        if (sel.value === "archivo") {
+          this.app.pedirArchivo(this.id, (ok) => {
+            if (ok) { c.sonido = "archivo"; this.guardarCfg(); }
+            sel.value = c.sonido;
+          });
+          return;
+        }
+        c.sonido = sel.value; this.guardarCfg();
+      });
+      const vol = el("input", { type: "range", min: "0", max: "1", step: "0.05", value: String(c.volumen), "aria-label": "Volumen" });
+      vol.addEventListener("input", () => { c.volumen = Number(vol.value); this.guardarCfg(); });
+      const chk = (prop, texto, extra) => {
+        const i = el("input", { type: "checkbox" });
+        i.checked = !!c[prop];
+        i.addEventListener("change", () => { c[prop] = i.checked; this.guardarCfg(); if (extra) extra(i.checked); this.app.refrescar(); });
+        return el("label", null, i, texto);
+      };
+      const vig = el("input", { type: "number", min: "1", max: "1440", value: String(c.vigencia_min), "aria-label": "Vigencia" });
+      vig.addEventListener("change", () => { c.vigencia_min = Math.max(1, Number(vig.value) || 1); this.guardarCfg(); this.app.refrescar(); });
+      const pausa = el("input", { type: "number", min: "0", max: "60", step: "0.5", value: String(c.pausa_s), "aria-label": "Pausa" });
+      pausa.addEventListener("change", () => { c.pausa_s = Math.max(0, Number(pausa.value) || 0); this.guardarCfg(); this.reiniciarBucle(); });
+      return el("div", { class: "ajustes oculto" },
+        el("div", { class: "fila" },
+          el("label", null, "Sonido ", sel),
+          el("label", null, "Volumen ", vol),
+          el("button", { class: "btn chico", type: "button", text: "▶ Probar",
+            onclick: () => { Sonido.desbloquear().then(() => this.tocar(true)); } })),
+        el("div", { class: "fila" },
+          chk("repetir", " Repetir hasta que se atienda"),
+          el("label", null, "Pausa entre repeticiones ", pausa, " s")),
+        el("div", { class: "fila" },
+          chk("notificar", " Notificación del sistema", (on) => { if (on) this.app.pedirNotificaciones(); }),
+          el("label", null, "Una alerta sigue activa ", vig, " min si nadie la atiende")),
+        el("div", { class: "peque mutado", text: "Cada canal tiene su propio sonido, volumen y modo. Se guardan en este navegador." }));
+    }
+
+    tocar(prueba) {
+      return Sonido.tocar(this.id, this.cfg.sonido, prueba ? Math.max(this.cfg.volumen, 0.05) : this.cfg.volumen);
+    }
+
+    get silenciado() { return this.silenciadoHasta > Date.now(); }
+    get debeSonar() {
+      return this.cfg.activo && this.cfg.repetir && this.activas.length > 0 && !this.silenciado;
+    }
+    get sonando() { return this.cfg.activo && this.activas.length > 0 && !this.silenciado; }
+
+    reiniciarBucle() { if (this.timer) { clearTimeout(this.timer); this.timer = null; } this.bucle(); }
+    bucle() {
+      if (!this.debeSonar) { if (this.timer) { clearTimeout(this.timer); this.timer = null; } return; }
+      if (this.timer) return;
+      const ciclo = () => {
+        this.timer = null;
+        if (!this.debeSonar) return;
+        const dur = this.tocar(false);
+        this.timer = setTimeout(ciclo, (dur + Number(this.cfg.pausa_s || 0)) * 1000);
+      };
+      ciclo();
+    }
+
+    /** eventos: todos los eventos conocidos; ahora: ms. */
+    actualizar(eventos, ahora, inicial) {
+      const limite = ahora - this.cfg.vigencia_min * 60000;
+      this.activas = eventos.filter((e) => e.tipo === this.id && !e.atendida && e.ts >= limite)
+        .sort((a, b) => b.ts - a.ts);
+      const nuevas = this.activas.filter((e) => !this.anunciadas.has(e.id));
+      nuevas.forEach((e) => this.anunciadas.add(e.id));
+      if (nuevas.length && this.cfg.activo && !this.silenciado) {
+        if (!this.cfg.repetir) this.tocar(false);
+        if (this.cfg.notificar) nuevas.slice(0, 3).forEach((e) => this.app.notificar(this, e));
+      }
+      this.bucle();
+      this.pintar(ahora, nuevas, inicial);
+      return nuevas;
+    }
+
+    pintar(ahora, nuevas, inicial) {
+      const n = this.activas.length;
+      this.contador.textContent = String(n);
+      this.nodo.classList.toggle("sonando", this.sonando);
+      this.btnSonido.textContent = this.cfg.activo ? "🔊 Sonido" : "🔇 Apagada";
+      this.btnSonido.classList.toggle("rojo", !this.cfg.activo);
+      const rest = Math.ceil((this.silenciadoHasta - ahora) / 1000);
+      this.btnSilencio.textContent = rest > 0 ? `Silenciado ${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, "0")}` : "Silenciar 5 min";
+      this.btnTodas.disabled = n === 0;
+      const modo = this.cfg.repetir ? "suena hasta que se atiende" : "un aviso por alerta";
+      this.estadoTxt.textContent = !this.cfg.activo
+        ? "Alarma apagada: las alertas se muestran pero no suenan."
+        : (n ? `${n} activa${n > 1 ? "s" : ""} · ${modo}` : `Sin alertas activas · ${modo} · vigencia ${this.cfg.vigencia_min} min`)
+          + (this.silenciado ? " · silenciado" : "");
+      // lista con claves (no se redibuja todo cada segundo)
+      const ids = new Set(this.activas.map((e) => e.id));
+      for (const [id, nodo] of this.tarjetas) if (!ids.has(id)) { nodo.remove(); this.tarjetas.delete(id); }
+      let previo = null;
+      for (const e of this.activas) {
+        let t = this.tarjetas.get(e.id);
+        if (!t) {
+          t = this.tarjeta(e);
+          if (!inicial && nuevas.includes(e)) t.classList.add("nueva");
+          this.tarjetas.set(e.id, t);
+        }
+        t.querySelector(".hace").textContent = hace(e.ts, ahora);
+        if (previo ? previo.nextSibling !== t : this.lista.firstChild !== t)
+          previo ? previo.after(t) : this.lista.prepend(t);
+        previo = t;
+      }
+      if (!n) {
+        if (!this.vacio) this.vacio = el("div", { class: "vacio", text: "Sin alertas activas" });
+        if (!this.vacio.isConnected) this.lista.append(this.vacio);
+      } else if (this.vacio && this.vacio.isConnected) this.vacio.remove();
+    }
+
+    tarjeta(e) {
+      const img = foto(e, nombreDe(e));
+      img.addEventListener("click", () => this.app.detalle(e.id));
+      return el("div", { class: "alerta", "data-id": e.id },
+        img,
+        el("div", { style: "min-width:0" },
+          el("div", { class: "nom", text: nombreDe(e) }),
+          el("div", { class: "det" }, `📷 ${e.camara || "—"}`, e.sitio ? ` · ${e.sitio}` : ""),
+          el("div", { class: "det" }, hora(e.ts), " · ", el("span", { class: "hace" }),
+            e.confianza && e.tipo === "lista_negra" ? ` · ${Math.round(e.confianza)} %` : "")),
+        el("button", { class: "btn " + (this.id === "lista_negra" ? "rojo" : "nar"), type: "button",
+          text: "Atender", onclick: () => this.app.atender([e.id]) }));
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // Aplicación
+  // ═══════════════════════════════════════════════════════════════════════
+  class App {
+    constructor(fuente, op) {
+      this.fuente = fuente;
+      this.op = op || {};
+      this.eventos = new Map();
+      this.personas = [];
+      this.estaciones = [];
+      this.usuario = null;
+      this.cancelar = null;
+      this.dia = inicioDelDia();
+      this.filtro = { tipo: "", camara: "", texto: "" };
+      this.limiteFilas = 150;
+      this.inicial = true;
+      this.pendientePintar = false;
+      this.parpadeo = false;
+      this.canales = {
+        lista_negra: new Canal("lista_negra", this),
+        desconocido: new Canal("desconocido", this),
+      };
+      const cont = document.querySelector(".canales");
+      cont.append(this.canales.lista_negra.nodo, this.canales.desconocido.nodo);
+      this.enlazar();
+      fuente.sesion((u) => this.cambioSesion(u));
+      setInterval(() => this.tic(), 1000);
+      this.tic();
+    }
+
+    // ── sesión ──
+    cambioSesion(u) {
+      if (this.cancelar) { this.cancelar(); this.cancelar = null; }
+      this.usuario = u;
+      $("pantalla-login").classList.toggle("oculto", !!u);
+      $("app").classList.toggle("oculto", !u);
+      if (!u) { $("login-correo").focus(); return; }
+      $("txt-usuario").textContent = u.email || "sesión";
+      this.eventos.clear();
+      this.inicial = true;
+      this.suscribir();
+    }
+
+    suscribir() {
+      this.dia = inicioDelDia();
+      // Se pide desde el inicio del día (o la vigencia más larga, si es mayor)
+      const vig = Math.max(...Object.values(this.canales).map((c) => c.cfg.vigencia_min)) * 60000;
+      const desde = Math.min(this.dia, Date.now() - vig);
+      this.cancelar = this.fuente.suscribir({
+        eventos: (c, inicial) => this.alEventos(c, inicial),
+        personas: (l) => { this.personas = l; this.pintarPersonas(); },
+        estaciones: (l) => { this.estaciones = l; this.pintarEstaciones(); },
+        conexion: (ok, txt) => this.alConexion(ok, txt),
+        error: (txt) => this.aviso(txt, true),
+      }, desde);
+    }
+
+    alEventos(c, inicial) {
+      for (const id of c.quitados || []) this.eventos.delete(id);
+      for (const e of c.agregados || []) {
+        const prev = this.eventos.get(e.id);
+        // No se pierde un «atendida» local si llega una copia vieja
+        if (prev && prev.atendida && !e.atendida && prev.actualizado > e.actualizado) continue;
+        this.eventos.set(e.id, e);
+      }
+      // Tope de memoria: 3000 más recientes
+      if (this.eventos.size > 3000) {
+        const orden = [...this.eventos.values()].sort((a, b) => b.ts - a.ts);
+        this.eventos = new Map(orden.slice(0, 3000).map((e) => [e.id, e]));
+      }
+      this.refrescar(inicial);
+    }
+
+    alConexion(ok, txt) {
+      $("pt-conexion").className = "punto " + (ok ? "ok" : "mal");
+      $("txt-conexion").textContent = txt || (ok ? "En línea" : "Sin conexión");
+    }
+
+    // ── acciones ──
+    async atender(ids) {
+      ids = ids.filter((id) => this.eventos.has(id) && !this.eventos.get(id).atendida);
+      if (!ids.length) return;
+      const quien = (this.usuario && this.usuario.email) || "";
+      const ahora = Date.now();
+      const antes = ids.map((id) => [id, Object.assign({}, this.eventos.get(id))]);
+      for (const id of ids) Object.assign(this.eventos.get(id), { atendida: true, atendida_por: quien, atendida_en: ahora, actualizado: ahora });
+      this.refrescar();
+      try {
+        await this.fuente.atender(ids, quien);
+      } catch (err) {
+        for (const [id, ev] of antes) this.eventos.set(id, ev);
+        this.refrescar();
+        this.aviso("No se pudo marcar como atendida: " + ((err && err.message) || err), true);
+      }
+    }
+
+    refrescar(inicial) {
+      const ahora = Date.now();
+      const lista = [...this.eventos.values()];
+      for (const c of Object.values(this.canales)) c.actualizar(lista, ahora, inicial || this.inicial);
+      this.inicial = false;
+      this.pintarDiferido();
+    }
+
+    pintarDiferido() {
+      if (this.pendientePintar) return;
+      this.pendientePintar = true;
+      requestAnimationFrame(() => { this.pendientePintar = false; this.pintarTabla(); this.pintarKpis(); });
+    }
+
+    tic() {
+      const ahora = Date.now();
+      $("reloj").textContent = new Date(ahora).toLocaleTimeString("es-MX");
+      if (this.usuario && inicioDelDia(ahora) !== this.dia) {      // cambio de día
+        if (this.cancelar) this.cancelar();
+        this.suscribir();
+      }
+      for (const c of Object.values(this.canales)) c.actualizar([...this.eventos.values()], ahora, false);
+      // relojes relativos de la tabla
+      document.querySelectorAll("#tabla-eventos .hace-t").forEach((n) => { n.textContent = hace(Number(n.dataset.ts), ahora); });
+      this.pintarEstaciones();
+      // título parpadeante mientras alguna alarma suena
+      const ln = this.canales.lista_negra, nr = this.canales.desconocido;
+      const alarma = ln.sonando ? `🔴 LISTA NEGRA (${ln.activas.length})` : (nr.sonando ? `🟠 NO REGISTRADO (${nr.activas.length})` : "");
+      this.parpadeo = !this.parpadeo;
+      document.title = alarma && this.parpadeo ? alarma : TITULO;
+      $("aviso-sonido").classList.toggle("oculto", Sonido.listo);
+    }
+
+    // ── pintado ──
+    filtrados() {
+      const f = this.filtro, txt = f.texto.trim().toLowerCase();
+      return [...this.eventos.values()].filter((e) => {
+        if (f.tipo === "otros" ? !OTROS.has(e.tipo) : (f.tipo && e.tipo !== f.tipo)) return false;
+        if (f.camara && e.camara !== f.camara) return false;
+        if (txt && !(`${nombreDe(e)} ${e.camara} ${e.rol} ${e.sitio}`.toLowerCase().includes(txt))) return false;
+        return true;
+      }).sort((a, b) => b.ts - a.ts);
+    }
+
+    pintarTabla() {
+      const filas = this.filtrados();
+      const cuerpo = $("tabla-eventos");
+      const ahora = Date.now();
+      const frag = document.createDocumentFragment();
+      for (const e of filas.slice(0, this.limiteFilas)) {
+        const estado = e.alerta
+          ? (e.atendida ? el("span", { class: "etq ok", title: `${e.atendida_por} · ${fechaHora(e.atendida_en)}`, text: "Atendida" })
+                        : el("span", { class: "etq " + e.tipo, text: "Pendiente" }))
+          : "";
+        const tr = el("tr", { class: "fila-ev", "data-id": e.id, onclick: () => this.detalle(e.id) },
+          el("td", null, foto(e, "")),
+          el("td", null, el("div", { text: hora(e.ts) }), el("div", { class: "peque mutado hace-t", "data-ts": String(e.ts), text: hace(e.ts, ahora) })),
+          el("td", null, el("span", { class: "etq " + e.tipo, text: TIPOS[e.tipo] || e.tipo })),
+          el("td", null, el("div", { text: nombreDe(e) }), e.rol && e.tipo !== "desconocido" ? el("div", { class: "peque mutado", text: e.rol }) : ""),
+          el("td", null, el("div", { text: e.camara || "—" }), e.sitio ? el("div", { class: "peque mutado", text: e.sitio }) : ""),
+          el("td", { class: "col-opc" }, e.confianza && e.tipo !== "desconocido" ? `${Math.round(e.confianza)} %` : "—"),
+          el("td", { class: "col-opc" }, estado));
+        frag.append(tr);
+      }
+      cuerpo.replaceChildren(frag);
+      $("sin-eventos").classList.toggle("oculto", filas.length > 0);
+      $("sin-eventos").textContent = this.eventos.size ? "Nada coincide con el filtro." : "Esperando eventos de MIRADA…";
+      $("btn-mas").classList.toggle("oculto", filas.length <= this.limiteFilas);
+      // opciones del filtro de cámara
+      const sel = $("f-camara"), actuales = new Set([...sel.options].map((o) => o.value));
+      const camaras = [...new Set([...this.eventos.values()].map((e) => e.camara).filter(Boolean))].sort();
+      for (const c of camaras) if (!actuales.has(c)) sel.append(el("option", { value: c, text: c }));
+    }
+
+    pintarKpis() {
+      const hoy = this.dia;
+      const deHoy = [...this.eventos.values()].filter((e) => e.ts >= hoy);
+      const ids = new Set(deHoy.filter((e) => e.tipo === "identificado" || e.tipo === "lista_negra").map((e) => e.persona_id || e.nombre));
+      $("k-personas").textContent = ids.size;
+      $("k-avist").textContent = deHoy.filter((e) => e.tipo === "identificado").length;
+      $("k-ln").textContent = deHoy.filter((e) => e.tipo === "lista_negra").length;
+      $("k-nr").textContent = deHoy.filter((e) => e.tipo === "desconocido").length;
+    }
+
+    estacionEnLinea(s, ahora) {
+      const lat = Math.max(10, Number(s.latido_s) || 60);
+      return ahora - num(s.en_linea_ts || s.en_linea) < lat * 2500;
+    }
+
+    pintarPersonas() {
+      const ahora = Date.now();
+      const cont = $("lista-personas");
+      if (!this.personas.length) {
+        cont.replaceChildren(el("div", { class: "vacio", text: "Aún no se ha visto a nadie registrado." }));
+        return;
+      }
+      cont.replaceChildren(...this.personas.slice(0, 60).map((p) => el("div", { class: "persona" },
+        foto(p, p.nombre),
+        el("div", { style: "min-width:0" },
+          el("div", { class: "nom", text: p.nombre || "—" }),
+          el("div", { class: "peque mutado", text: `${p.ultima_camara || "—"} · ${hace(num(p.ultima_vez_ts || p.ultima_vez), ahora)}` })),
+        p.lista_negra ? el("span", { class: "etq lista_negra", text: "Lista negra" })
+                      : el("span", { class: "peque mutado", text: `${num(p.veces) || 1}×` }))));
+    }
+
+    pintarEstaciones() {
+      const ahora = Date.now();
+      const cont = $("lista-estaciones");
+      let enLinea = 0, total = 0, camOk = 0, camTot = 0;
+      const nodos = this.estaciones.map((s) => {
+        const ok = this.estacionEnLinea(s, ahora);
+        total++; if (ok) enLinea++;
+        const cams = Array.isArray(s.camaras) ? s.camaras : [];
+        if (ok) { camTot += cams.length; camOk += cams.filter((c) => c.estado === "en_linea").length; }
+        return el("div", { class: "estacion" },
+          el("div", { style: "display:flex;justify-content:space-between;gap:8px;align-items:center" },
+            el("b", { text: s.sitio || s.estacion || s.id }),
+            el("span", { class: "chip" }, el("span", { class: "punto " + (ok ? "ok" : "mal") }),
+              ok ? "en línea" : "sin señal " + hace(num(s.en_linea_ts || s.en_linea), ahora))),
+          el("div", { class: "peque mutado", text: `${s.estacion || s.id} · v${s.version || "?"} · ${num(s.usuarios_registrados)} registrados` }),
+          el("div", { class: "camaras" }, cams.map((c) => el("span", { class: "cam", title: c.estado },
+            el("span", { class: "punto " + (!ok ? "" : c.estado === "en_linea" ? "ok" : c.estado === "reconectando" ? "med" : "mal") }),
+            c.nombre || c.id))));
+      });
+      const firma = JSON.stringify(this.estaciones.map((s) => [s.id, this.estacionEnLinea(s, ahora), s.en_linea_ts, (s.camaras || []).map((c) => c.estado)]));
+      if (firma !== this._firmaEst) {
+        this._firmaEst = firma;
+        cont.replaceChildren(...(nodos.length ? nodos : [el("div", { class: "vacio", text: "Ninguna estación ha reportado todavía." })]));
+      }
+      $("txt-estaciones").textContent = total ? `${enLinea}/${total} estaciones` : "Sin estaciones";
+      $("pt-estaciones").className = "punto " + (!total ? "" : enLinea === total ? "ok" : enLinea ? "med" : "mal");
+      $("k-camaras").textContent = camTot ? `${camOk}/${camTot}` : "—";
+    }
+
+    detalle(id) {
+      const e = this.eventos.get(id);
+      if (!e) return;
+      const filas = [
+        ["Tipo", TIPOS[e.tipo] || e.tipo], ["Persona", nombreDe(e)], ["Rol", e.tipo === "desconocido" ? "—" : e.rol || "—"],
+        ["Cámara", e.camara || "—"], ["Sitio", e.sitio || "—"], ["Estación", e.estacion || "—"],
+        ["Fecha", fechaHora(e.ts)],
+        ["Confianza", e.confianza && e.tipo !== "desconocido" ? `${Math.round(e.confianza)} %` : "—"],
+        ["Tamaño de cara", e.cara_px ? `${e.cara_px} px` : "—"],
+      ];
+      if (e.epp && e.epp !== "NO APLICA") filas.push(["EPP", e.epp]);
+      if (e.alerta) filas.push(["Estado", e.atendida ? `Atendida por ${e.atendida_por || "—"} · ${fechaHora(e.atendida_en)}` : "Pendiente"]);
+      const cont = $("modal-cont");
+      cont.replaceChildren(
+        el("div", { style: "display:flex;justify-content:space-between;align-items:center" },
+          el("h2", { text: nombreDe(e) }),
+          el("button", { class: "btn chico", type: "button", text: "Cerrar", onclick: () => this.cerrarModal() })),
+        fotoSrc(e) ? el("img", { src: fotoSrc(e), alt: nombreDe(e) }) : el("div", { class: "vacio", text: "Sin foto (MIRADA tiene «enviar_fotos» apagado)" }),
+        el("dl", null, filas.map(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })])),
+        e.alerta && !e.atendida ? el("button", { class: "btn " + (e.tipo === "lista_negra" ? "rojo" : "nar"), type: "button", text: "Atender",
+          onclick: () => { this.atender([e.id]); this.cerrarModal(); } }) : "");
+      $("modal").classList.remove("oculto");
+    }
+    cerrarModal() { $("modal").classList.add("oculto"); }
+
+    // ── avisos ──
+    aviso(texto, mal) {
+      const t = el("div", { class: "toast" + (mal ? " mal" : ""), role: mal ? "alert" : "status", text: texto });
+      $("toasts").append(t);
+      setTimeout(() => t.remove(), mal ? 9000 : 4500);
+    }
+    pedirNotificaciones() {
+      if (!("Notification" in window)) { this.aviso("Este navegador no tiene notificaciones del sistema.", true); return; }
+      if (Notification.permission === "default") Notification.requestPermission();
+      else if (Notification.permission === "denied") this.aviso("Las notificaciones están bloqueadas para este sitio en el navegador.", true);
+    }
+    notificar(canal, e) {
+      try {
+        if (!("Notification" in window) || Notification.permission !== "granted") return;
+        const n = new Notification(`${canal.def.icono} ${canal.def.titulo}: ${nombreDe(e)}`, {
+          body: `${e.camara || ""}${e.sitio ? " · " + e.sitio : ""} · ${hora(e.ts)}`,
+          icon: fotoSrc(e) || undefined, tag: e.id, requireInteraction: canal.id === "lista_negra",
+        });
+        n.onclick = () => { window.focus(); this.detalle(e.id); n.close(); };
+      } catch (err) { /* algunos navegadores solo permiten notificar desde un service worker */ }
+    }
+    pedirArchivo(canalId, listo) {
+      const inp = $("archivo-sonido");
+      inp.value = "";
+      inp.onchange = () => {
+        const f = inp.files && inp.files[0];
+        if (!f) { listo(false); return; }
+        if (f.size > 1500000) { this.aviso("El archivo debe pesar menos de 1.5 MB (un sonido corto).", true); listo(false); return; }
+        const r = new FileReader();
+        r.onload = async () => {
+          const ok = await Sonido.desbloquear().then(() => Sonido.cargar(canalId, r.result));
+          if (!ok) { this.aviso("No se pudo leer ese archivo de audio.", true); listo(false); return; }
+          if (!guardar("mirada.sonido." + canalId, r.result)) this.aviso("Se usará en esta sesión, pero no cupo para recordarlo en el navegador.", true);
+          this.aviso(`Sonido «${f.name}» listo para ${DEF_CANALES[canalId].titulo}.`);
+          listo(true);
+        };
+        r.onerror = () => listo(false);
+        r.readAsDataURL(f);
+      };
+      inp.click();
+    }
+
+    // ── controles fijos ──
+    enlazar() {
+      const desbloquear = () => Sonido.desbloquear().then(() => this.tic());
+      $("aviso-sonido").addEventListener("click", desbloquear);
+      $("aviso-sonido").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") desbloquear(); });
+      document.addEventListener("pointerdown", () => { if (!Sonido.listo) desbloquear(); }, { passive: true });
+      document.querySelectorAll(".tipo-f").forEach((n) => n.addEventListener("click", () => {
+        document.querySelectorAll(".tipo-f").forEach((m) => m.classList.toggle("activo", m === n));
+        this.filtro.tipo = n.dataset.tipo; this.limiteFilas = 150; this.pintarTabla();
+      }));
+      $("f-camara").addEventListener("change", (e) => { this.filtro.camara = e.target.value; this.pintarTabla(); });
+      $("f-buscar").addEventListener("input", (e) => { this.filtro.texto = e.target.value; this.pintarTabla(); });
+      $("btn-mas").addEventListener("click", () => { this.limiteFilas += 150; this.pintarTabla(); });
+      $("modal").addEventListener("click", (e) => { if (e.target.id === "modal") this.cerrarModal(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") this.cerrarModal(); });
+      $("btn-salir").addEventListener("click", () => { Promise.resolve(this.fuente.salir()).catch(() => {}); });
+      $("form-login").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        $("login-error").textContent = "";
+        $("login-btn").disabled = true;
+        Sonido.desbloquear();
+        try { await this.fuente.entrar($("login-correo").value.trim(), $("login-pass").value); }
+        catch (err) { $("login-error").textContent = (err && err.message) || String(err); }
+        finally { $("login-btn").disabled = false; }
+      });
+      if (this.op.subtitulo) $("subtitulo").textContent = this.op.subtitulo;
+    }
+
+    // ── para pruebas automáticas ──
+    estado() {
+      const c = {};
+      for (const [k, v] of Object.entries(this.canales))
+        c[k] = { activas: v.activas.map((e) => e.id), sonando: v.sonando, bucle: !!v.timer,
+                 silenciado: v.silenciado, cfg: Object.assign({}, v.cfg) };
+      return { eventos: this.eventos.size, canales: c, sonidos: Sonido.registro.slice(),
+               usuario: this.usuario, personas: this.personas.length, estaciones: this.estaciones.length };
+    }
+  }
+
+  NS.iniciar = function (fuente, op) {
+    const app = new App(fuente, op);
+    window.__mirada = app;
+    return app;
+  };
+})();
+</script>
+<script>
+/* Fuente de datos: DEMO (sin Firebase ni MIRADA). Abre el dashboard con ?demo
+ * para ver la interfaz y probar las alarmas. Genera eventos inventados. */
+(function () {
+  "use strict";
+  const NS = (window.MiradaDash = window.MiradaDash || {});
+
+  const NOMBRES = ["Ana López", "Carlos Méndez", "Lucía Hernández", "Jorge Ramírez", "Sofía Torres",
+    "Miguel Ángel Cruz", "Valeria Ortiz", "Diego Flores", "Fernanda Ruiz", "Ricardo Vega"];
+  const ROLES = ["Integrante", "Integrante", "Supervisor", "Proveedor", "Integrante", "Mantenimiento"];
+  const LISTA_NEGRA = ["Persona Vetada 1", "Persona Vetada 2"];
+  const CAMARAS = ["Acceso principal", "Estacionamiento", "Recepción", "Pasillo norte", "Andén 1",
+    "Caseta", "Banqueta norte", "Patio", "Bodega", "Lobby", "Comedor", "Escaleras", "Oficinas",
+    "Andén 2", "Salida emergencia", "Calle comercial", "Pasillo sur", "Azotea"];
+
+  function avatar(texto, color) {
+    const c = document.createElement("canvas");
+    c.width = 96; c.height = 112;
+    const g = c.getContext("2d");
+    g.fillStyle = "#1d1d30"; g.fillRect(0, 0, 96, 112);
+    g.fillStyle = color; g.beginPath(); g.arc(48, 46, 30, 0, Math.PI * 2); g.fill();
+    g.fillRect(14, 84, 68, 40);
+    g.fillStyle = "#0a0a12"; g.font = "bold 24px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(texto, 48, 47);
+    return c.toDataURL("image/jpeg", 0.8).split(",")[1];
+  }
+  const iniciales = (n) => n.split(" ").slice(0, 2).map((p) => p[0]).join("");
+
+  NS.fuenteDemo = function (op) {
+    op = op || {};
+    const rapido = !!op.rapido;
+    const eventos = new Map(), personas = new Map();
+    let h = null, n = 0, timer = null;
+    const t0 = Date.now();
+    const estacion = { id: "demo-1", estacion: "demo-1", sitio: "Planta (demo)", version: "14.2",
+      latido_s: 60, usuarios_registrados: NOMBRES.length + LISTA_NEGRA.length,
+      camaras: CAMARAS.map((nombre, i) => ({ id: 100 + i, nombre, estado: i === 13 ? "reconectando" : "en_linea" })) };
+
+    function crear(tipo, ts) {
+      n++;
+      const cam = CAMARAS[Math.floor(Math.random() * CAMARAS.length)];
+      let nombre = "", rol = "", foto = "";
+      if (tipo === "identificado") { nombre = NOMBRES[Math.floor(Math.random() * NOMBRES.length)]; rol = ROLES[n % ROLES.length]; foto = avatar(iniciales(nombre), "#00e676"); }
+      else if (tipo === "lista_negra") { nombre = LISTA_NEGRA[n % 2]; rol = "Blacklist"; foto = avatar("⛔", "#ff3b5c"); }
+      else if (tipo === "desconocido") { rol = "Desconocido"; foto = avatar("?", "#ffab00"); }
+      else { nombre = tipo === "intrusion" ? "Intrusión en Bodega" : "Aforo excedido en Comedor: 12/10"; rol = tipo === "intrusion" ? "Zona restringida" : "Aforo"; }
+      const e = { id: `${ts}-demo-${n}`, tipo, nombre, rol, persona_id: nombre ? nombre.toLowerCase().replace(/\s+/g, "-") : "",
+        camara: cam, camara_id: 100 + CAMARAS.indexOf(cam), confianza: 70 + Math.random() * 25, epp: "NO APLICA",
+        cara_px: 50 + Math.floor(Math.random() * 60), ts, actualizado: ts, estacion: "demo-1", sitio: "Planta (demo)",
+        atendida: false, foto };
+      eventos.set(e.id, e);
+      if (tipo === "identificado" || tipo === "lista_negra") {
+        const p = personas.get(e.persona_id) || { id: e.persona_id, nombre, rol, veces: 0 };
+        Object.assign(p, { ultima_vez_ts: ts, ultima_camara: cam, foto, lista_negra: tipo === "lista_negra", veces: p.veces + 1 });
+        personas.set(p.id, p);
+      }
+      return e;
+    }
+    function tipoAzar() {
+      const r = Math.random();
+      return r < 0.68 ? "identificado" : r < 0.88 ? "desconocido" : r < 0.95 ? "lista_negra" : r < 0.98 ? "intrusion" : "aforo";
+    }
+    function emitir(lista) {
+      if (!h) return;
+      h.eventos({ agregados: lista.map((e) => NS.normalizar(e.id, e)), quitados: [] }, false);
+      h.personas([...personas.values()].sort((a, b) => b.ultima_vez_ts - a.ultima_vez_ts));
+    }
+
+    // historial del día: unos cuantos eventos ya atendidos
+    for (let i = 40; i > 0; i--) {
+      const e = crear(tipoAzar(), t0 - i * 90000);
+      if (e.tipo === "lista_negra" || e.tipo === "desconocido")
+        Object.assign(e, { atendida: true, atendida_por: "guardia@demo", atendida_en: e.ts + 60000 });
+    }
+
+    const api = {
+      nombre: "demo",
+      sesion(cb) { cb({ email: "demo@mirada" }); },
+      entrar() { return Promise.resolve(); },
+      salir() { location.search = ""; },
+      suscribir(handlers, desde) {
+        h = handlers;
+        h.eventos({ agregados: [...eventos.values()].filter((e) => e.ts >= desde).map((e) => NS.normalizar(e.id, e)), quitados: [] }, true);
+        h.personas([...personas.values()].sort((a, b) => b.ultima_vez_ts - a.ultima_vez_ts));
+        const latir = () => { estacion.en_linea_ts = Date.now(); h.estaciones([Object.assign({}, estacion)]); };
+        latir();
+        h.conexion(true, "Demo (datos inventados)");
+        const paso = () => {
+          emitir([crear(tipoAzar(), Date.now())]);
+          latir();
+          timer = setTimeout(paso, rapido ? 400 : 2500 + Math.random() * 4500);
+        };
+        if (!op.sinAutomatico) timer = setTimeout(paso, rapido ? 300 : 1500);
+        return () => { clearTimeout(timer); h = null; };
+      },
+      atender(ids, usuario) {
+        const ahora = Date.now();
+        for (const id of ids) { const e = eventos.get(id); if (e) Object.assign(e, { atendida: true, atendida_por: usuario, atendida_en: ahora, actualizado: ahora }); }
+        return new Promise((ok) => setTimeout(ok, 150));
+      },
+      // para pruebas: forzar un evento concreto
+      forzar(tipo) { const e = crear(tipo, Date.now()); emitir([e]); return e.id; },
+    };
+    return api;
+  };
+})();
+</script>
+<script>
+/* Fuente de datos: Firebase (SDK web modular, tiempo real con onSnapshot).
+ * Recibe las funciones del SDK ya importadas para poder probarse sin red. */
+(function () {
+  "use strict";
+  const NS = (window.MiradaDash = window.MiradaDash || {});
+
+  const ERRORES_AUTH = {
+    "auth/invalid-credential": "Correo o contraseña incorrectos.",
+    "auth/invalid-login-credentials": "Correo o contraseña incorrectos.",
+    "auth/wrong-password": "Correo o contraseña incorrectos.",
+    "auth/user-not-found": "Correo o contraseña incorrectos.",
+    "auth/invalid-email": "El correo no es válido.",
+    "auth/user-disabled": "Esta cuenta está deshabilitada.",
+    "auth/too-many-requests": "Demasiados intentos. Espera unos minutos.",
+    "auth/network-request-failed": "Sin conexión a internet.",
+    "auth/operation-not-allowed": "Activa «Correo electrónico/contraseña» en Firebase Authentication.",
+  };
+  function textoError(err) {
+    const c = (err && err.code) || "";
+    if (ERRORES_AUTH[c]) return ERRORES_AUTH[c];
+    if (c === "permission-denied" || c === "firestore/permission-denied")
+      return "Tu cuenta no está autorizada para ver los eventos (agrega tu correo en firestore.rules).";
+    if (c === "failed-precondition") return "Firestore pide un índice: revisa la consola del navegador.";
+    if (c === "unavailable") return "Firestore no responde; se reintentará solo.";
+    return (err && err.message) || String(err);
+  }
+
+  NS.fuenteFirebase = function (sdk, config) {
+    const { initializeApp } = sdk.app;
+    const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = sdk.auth;
+    const { getFirestore, collection, query, where, orderBy, limit, onSnapshot, doc,
+            writeBatch, serverTimestamp } = sdk.fs;
+    const app = initializeApp(config);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    return {
+      nombre: "firebase",
+      sesion(cb) {
+        return onAuthStateChanged(auth, (u) => cb(u ? { email: u.email || "", uid: u.uid } : null));
+      },
+      async entrar(correo, pass) {
+        try { await signInWithEmailAndPassword(auth, correo, pass); }
+        catch (err) { throw new Error(textoError(err)); }
+      },
+      salir() { return signOut(auth); },
+
+      suscribir(h, desdeMs) {
+        const subs = [];
+        let primera = true;
+        const opc = { includeMetadataChanges: true };
+        const err = (e) => { h.conexion(false, "Error"); h.error(textoError(e)); };
+
+        subs.push(onSnapshot(
+          query(collection(db, "eventos"), where("ts", ">=", desdeMs), orderBy("ts", "desc"), limit(1000)),
+          opc,
+          (snap) => {
+            const agregados = [], quitados = [];
+            snap.docChanges().forEach((ch) => {
+              if (ch.type === "removed") quitados.push(ch.doc.id);
+              else agregados.push(NS.normalizar(ch.doc.id, ch.doc.data()));
+            });
+            if (agregados.length || quitados.length || primera) {
+              h.eventos({ agregados, quitados }, primera);
+              primera = false;
+            }
+            h.conexion(!snap.metadata.fromCache, snap.metadata.fromCache ? "Sin conexión (caché)" : "En línea");
+          }, err));
+
+        subs.push(onSnapshot(
+          query(collection(db, "personas"), orderBy("ultima_vez_ts", "desc"), limit(60)),
+          (snap) => h.personas(snap.docs.map((d) => Object.assign({ id: d.id }, d.data()))), err));
+
+        subs.push(onSnapshot(collection(db, "estaciones"),
+          (snap) => h.estaciones(snap.docs.map((d) => Object.assign({ id: d.id }, d.data()))), err));
+
+        return () => subs.forEach((u) => { try { u(); } catch (e) { /* ya cancelada */ } });
+      },
+
+      async atender(ids, usuario) {
+        const ahora = Date.now();
+        // Lotes de hasta 400 (Firestore permite 500 operaciones por lote)
+        for (let i = 0; i < ids.length; i += 400) {
+          const b = writeBatch(db);
+          for (const id of ids.slice(i, i + 400))
+            b.update(doc(db, "eventos", id), {
+              atendida: true, atendida_por: usuario, atendida_en: ahora, actualizado: ahora,
+              sinc: serverTimestamp(),
+            });
+          try { await b.commit(); } catch (e) { throw new Error(textoError(e)); }
+        }
+      },
+    };
+  };
+})();
+</script>
+<script type="module">
+// Configuración de tu proyecto de Firebase (consola → Configuración del proyecto → Tus apps)
+const firebaseConfig = {
+  "apiKey": "AIzaSyAnq1OZavOTquMPyLs_etqA0qystCd7rMI",
+  "authDomain": "oracles-99bc3.firebaseapp.com",
+  "databaseURL": "https://oracles-99bc3-default-rtdb.firebaseio.com",
+  "projectId": "oracles-99bc3",
+  "storageBucket": "oracles-99bc3.firebasestorage.app",
+  "messagingSenderId": "785165056789",
+  "appId": "1:785165056789:web:9711294101d35f4e0d871c",
+  "measurementId": "G-V37QTQXEY4"
+};
+const SDK = "12.16.0";
+
+const parametros = new URLSearchParams(location.search);
+if (parametros.has("demo")) {
+  // Modo demostración: eventos inventados, sin Firebase (para ver y probar las alarmas)
+  // ?demo  eventos cada pocos segundos · ?demo=manual  sin eventos automáticos
+  const modo = parametros.get("demo");
+  MiradaDash.iniciar(MiradaDash.fuenteDemo({ sinAutomatico: modo === "manual", rapido: modo === "rapido" }),
+                     { subtitulo: "MODO DEMO · DATOS INVENTADOS" });
+} else {
+  try {
+    const base = `https://www.gstatic.com/firebasejs/${SDK}/`;
+    const [app, auth, fs] = await Promise.all([
+      import(base + "firebase-app.js"),
+      import(base + "firebase-auth.js"),
+      import(base + "firebase-firestore.js"),
+    ]);
+    MiradaDash.iniciar(MiradaDash.fuenteFirebase({ app, auth, fs }, firebaseConfig), {});
+  } catch (e) {
+    console.error(e);
+    const d = document.createElement("div");
+    d.className = "aviso-sonido";
+    d.textContent = "No se pudo cargar Firebase (¿sin internet o bloqueado?). Abre con ?demo para ver la interfaz sin datos reales.";
+    document.body.prepend(d);
+  }
+}
+</script>
+</body>
+</html>
