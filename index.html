@@ -954,6 +954,8 @@ td img { width: 38px; height: 38px; object-fit: cover; border-radius: 6px; displ
 
     // ── avisos ──
     aviso(texto, mal) {
+      // no apilar el mismo aviso si ya está en pantalla
+      if ([...$("toasts").children].some((n) => n.textContent === texto)) return;
       const t = el("div", { class: "toast" + (mal ? " mal" : ""), role: mal ? "alert" : "status", text: texto });
       $("toasts").append(t);
       setTimeout(() => t.remove(), mal ? 9000 : 4500);
@@ -1165,15 +1167,20 @@ td img { width: 38px; height: 38px; object-fit: cover; border-radius: 6px; displ
     "auth/network-request-failed": "Sin conexión a internet.",
     "auth/operation-not-allowed": "Activa «Correo electrónico/contraseña» en Firebase Authentication.",
   };
-  function textoError(err) {
+  function textoError(err, correo) {
     const c = (err && err.code) || "";
     if (ERRORES_AUTH[c]) return ERRORES_AUTH[c];
     if (c === "permission-denied" || c === "firestore/permission-denied")
-      return "Tu cuenta no está autorizada para ver los eventos (agrega tu correo en firestore.rules).";
+      return "La cuenta " + (correo || "con la que entraste") + " no tiene permiso en Firestore. " +
+             "Agrégala a firestore.rules y publica las reglas (Firebase → Firestore Database → Reglas).";
     if (c === "failed-precondition") return "Firestore pide un índice: revisa la consola del navegador.";
     if (c === "unavailable") return "Firestore no responde; se reintentará solo.";
     return (err && err.message) || String(err);
   }
+
+  // Colecciones de MIRADA (prefijo «agnitio_» para no chocar con otras apps del
+  // mismo proyecto de Firebase). Deben coincidir con firestore.rules y mirada_nube.py.
+  const COL = { eventos: "agnitio_eventos", personas: "agnitio_personas", estaciones: "agnitio_estaciones" };
 
   NS.fuenteFirebase = function (sdk, config) {
     const { initializeApp } = sdk.app;
@@ -1199,10 +1206,16 @@ td img { width: 38px; height: 38px; object-fit: cover; border-radius: 6px; displ
         const subs = [];
         let primera = true;
         const opc = { includeMetadataChanges: true };
-        const err = (e) => { h.conexion(false, "Error"); h.error(textoError(e)); };
+        // eventos, personas y estaciones fallan juntos cuando faltan permisos: un solo aviso
+        let ultimo = "";
+        const err = (e) => {
+          h.conexion(false, "Error");
+          const txt = textoError(e, auth.currentUser && auth.currentUser.email);
+          if (txt !== ultimo) { ultimo = txt; h.error(txt); }
+        };
 
         subs.push(onSnapshot(
-          query(collection(db, "eventos"), where("ts", ">=", desdeMs), orderBy("ts", "desc"), limit(1000)),
+          query(collection(db, COL.eventos), where("ts", ">=", desdeMs), orderBy("ts", "desc"), limit(1000)),
           opc,
           (snap) => {
             const agregados = [], quitados = [];
@@ -1218,10 +1231,10 @@ td img { width: 38px; height: 38px; object-fit: cover; border-radius: 6px; displ
           }, err));
 
         subs.push(onSnapshot(
-          query(collection(db, "personas"), orderBy("ultima_vez_ts", "desc"), limit(60)),
+          query(collection(db, COL.personas), orderBy("ultima_vez_ts", "desc"), limit(60)),
           (snap) => h.personas(snap.docs.map((d) => Object.assign({ id: d.id }, d.data()))), err));
 
-        subs.push(onSnapshot(collection(db, "estaciones"),
+        subs.push(onSnapshot(collection(db, COL.estaciones),
           (snap) => h.estaciones(snap.docs.map((d) => Object.assign({ id: d.id }, d.data()))), err));
 
         return () => subs.forEach((u) => { try { u(); } catch (e) { /* ya cancelada */ } });
@@ -1233,11 +1246,11 @@ td img { width: 38px; height: 38px; object-fit: cover; border-radius: 6px; displ
         for (let i = 0; i < ids.length; i += 400) {
           const b = writeBatch(db);
           for (const id of ids.slice(i, i + 400))
-            b.update(doc(db, "eventos", id), {
+            b.update(doc(db, COL.eventos, id), {
               atendida: true, atendida_por: usuario, atendida_en: ahora, actualizado: ahora,
               sinc: serverTimestamp(),
             });
-          try { await b.commit(); } catch (e) { throw new Error(textoError(e)); }
+          try { await b.commit(); } catch (e) { throw new Error(textoError(e, auth.currentUser && auth.currentUser.email)); }
         }
       },
     };
